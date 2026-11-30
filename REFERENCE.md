@@ -519,9 +519,13 @@ Default value: `'linux'`
 Data type: `String`
 
 Optimize the guest configuration for a specific operating system (ex.
-'fedora18', 'rhel7', 'winxp').  See `man virt-install` for more information.
+'fedora18', 'rhel7.9', 'winxp').  See `man virt-install` for more information.
 
-Default value: `'rhel7'`
+* The default detects the OS from the install media and falls back to a
+  generic guest, so it works with every release of `virt-install`. A bare
+  `rhel7` is rejected by `virt-install` 5.x (EL9 and EL10).
+
+Default value: `'detect=on,require=off'`
 
 ##### <a name="-libvirt--vm--bridge"></a>`bridge`
 

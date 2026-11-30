@@ -62,8 +62,8 @@ defined type, which renders a `virt-install` wrapper script
   `/usr/local/sbin/vm-create-${name}.sh` from `templates/newvm.erb`
   (`vm.pp`), and runs it (`vm.pp`). The `exec` is idempotent
   via `onlyif => "virsh domstate ${name}; test $? -ne 0"` — the script only runs
-  when the domain does not yet exist, and it runs backgrounded with output to
-  `/dev/null`. Parameters mirror `virt-install(1)` field syntax (`vm.pp`);
+  when the domain does not yet exist, and it runs backgrounded with output
+  appended to `/var/log/vm-create-<name>.log`. Parameters mirror `virt-install(1)` field syntax (`vm.pp`);
   key ones: `$size` (required, disk GB), `$networks` (array of
   `{type,target,mac,model}` hashes; overrides the legacy `$bridge`/`virbr0`),
   `$pxe` vs `$location_url` (boot source; a `.iso` suffix switches the flag),
@@ -86,8 +86,9 @@ defined type, which renders a `virt-install` wrapper script
   `bridge-nf-call-*` sysctls are set to `'0'` (`kvm.pp`); this is
   intentional, not a mistake.
 - **`libvirt::vm` shells out.** It generates and runs a `virt-install` wrapper
-  rather than declaring libvirt resources; failures are swallowed
-  (`> /dev/null 2>&1`), so debug by running the generated
+  rather than declaring libvirt resources; failures show up
+  only in `/var/log/vm-create-<name>.log` because the script runs in the
+  background, so read that or run the generated
   `/usr/local/sbin/vm-create-<name>.sh` by hand (`vm.pp`).
 - **`simp/simp_options` is NOT a declared dependency** in `metadata.json`, yet
   the manifests consume the `simp_options::package_ensure` seam via

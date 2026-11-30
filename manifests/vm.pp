@@ -31,7 +31,11 @@
 # @param ostype
 # @param osvariant
 #   Optimize the guest configuration for a specific operating system (ex.
-#   'fedora18', 'rhel7', 'winxp').  See `man virt-install` for more information.
+#   'fedora18', 'rhel7.9', 'winxp').  See `man virt-install` for more information.
+#
+#   * The default detects the OS from the install media and falls back to a
+#     generic guest, so it works with every release of `virt-install`. A bare
+#     `rhel7` is rejected by `virt-install` 5.x (EL9 and EL10).
 #
 # @param bridge
 #   A legacy option for connecting to a single bridge. '$bridges' is now the
@@ -143,7 +147,7 @@ define libvirt::vm (
   Optional[String]     $arch         = undef,
   Optional[String]     $machine      = undef,
   String               $ostype       = 'linux',
-  String               $osvariant    = 'rhel7',
+  String               $osvariant    = 'detect=on,require=off',
   String               $bridge       = 'virbr0',
   Optional[Array]      $networks     = undef,
   Integer              $vcpus        = 1,
@@ -195,9 +199,18 @@ define libvirt::vm (
     require => File[$target_dir]
   }
 
+  # The script runs in the background, so keep its output where it can be read
+  file { "/var/log/vm-create-${name}.log":
+    ensure  => 'file',
+    owner   => 'root',
+    group   => 'root',
+    mode    => '0600',
+    replace => false,
+  }
+
   exec { "vm-create-${name}":
-    command => "/usr/local/sbin/vm-create-${name}.sh > /dev/null 2>&1 &",
+    command => "/usr/local/sbin/vm-create-${name}.sh >> /var/log/vm-create-${name}.log 2>&1 &",
     onlyif  => "/usr/bin/virsh domstate ${name}; /usr/bin/test \$? -ne 0",
-    require => Class['Libvirt::Service']
+    require => [Class['Libvirt::Service'], File["/var/log/vm-create-${name}.log"]],
   }
 }

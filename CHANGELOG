@@ -1,3 +1,10 @@
+* Mon Nov 30 2026 Hazel Caballero <hazel@sicura.us> - 6.2.0
+- `libvirt::vm` now defaults `osvariant` to `detect=on,require=off`; `rhel7` is
+  rejected by `virt-install` on EL9 and EL10, so VMs were never created
+- `libvirt::vm` passes the kickstart as `inst.ks=` instead of `ks=`
+- `libvirt::vm` writes the creation script output to
+  `/var/log/vm-create-<name>.log` instead of discarding it
+
 * Tue Nov 24 2026 Hazel Caballero <hazel@sicura.us> - 6.1.2
 - Fixed `libvirt::ksm` on EL9 and EL10 by installing `ksmtuned`, which
   provides the `ksm` and `ksmtuned` services there

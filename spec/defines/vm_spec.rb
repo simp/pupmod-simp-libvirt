@@ -50,6 +50,32 @@ describe 'libvirt::vm' do
           it { is_expected.to create_file('/usr/local/sbin/vm-create-foo_vm.sh').with_content(create_vm) }
         end
       end
+
+      context 'with a location_url and ks_url' do
+        let(:params) do
+          {
+            size: 50,
+            location_url: 'http://example.com/os',
+            ks_url: 'http://example.com/ks.cfg',
+            target_dir: '/tmp/test_libvirt',
+          }
+        end
+
+        it { is_expected.to create_file('/usr/local/sbin/vm-create-foo_vm.sh').with_content(%r{ -x inst\.ks=http://example\.com/ks\.cfg}) }
+        it { is_expected.to create_file('/usr/local/sbin/vm-create-foo_vm.sh').without_content(%r{ -x ks=}) }
+      end
+
+      context 'with default parameters' do
+        let(:params) { { size: 50, pxe: true, target_dir: '/tmp/test_libvirt' } }
+
+        it { is_expected.to create_file('/var/log/vm-create-foo_vm.log').with_mode('0600').with_replace(false) }
+
+        it {
+          is_expected.to create_exec('vm-create-foo_vm')
+            .with_command('/usr/local/sbin/vm-create-foo_vm.sh >> /var/log/vm-create-foo_vm.log 2>&1 &')
+            .that_requires('File[/var/log/vm-create-foo_vm.log]')
+        }
+      end
     end
   end
 end
