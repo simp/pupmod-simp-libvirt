@@ -519,9 +519,15 @@ Default value: `'linux'`
 Data type: `String`
 
 Optimize the guest configuration for a specific operating system (ex.
-'fedora18', 'rhel7', 'winxp').  See `man virt-install` for more information.
+'fedora18', 'rhel7.9', 'winxp').  See `man virt-install` for more information.
 
-Default value: `'rhel7'`
+* The default detects the OS from the install media and falls back to
+  `rhel7.0` when nothing can be detected (for example with `pxe`), which
+  keeps virtio disk and network devices. It needs `virt-install` 3.0 or
+  later. A bare `rhel7` is rejected by `virt-install` 4.0 and later (EL9
+  and EL10).
+
+Default value: `'detect=on,name=rhel7.0'`
 
 ##### <a name="-libvirt--vm--bridge"></a>`bridge`
 
@@ -699,7 +705,8 @@ Default value: `undef`
 
 Data type: `Optional[String]`
 
-
+Passed to the installer as `inst.ks=`. With an ISO `location_url`, the
+ISO is booted with `--location` so the kickstart can be passed.
 
 Default value: `undef`
 
