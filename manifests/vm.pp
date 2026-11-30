@@ -33,9 +33,11 @@
 #   Optimize the guest configuration for a specific operating system (ex.
 #   'fedora18', 'rhel7.9', 'winxp').  See `man virt-install` for more information.
 #
-#   * The default detects the OS from the install media and falls back to a
-#     generic guest, so it works with every release of `virt-install`. A bare
-#     `rhel7` is rejected by `virt-install` 5.x (EL9 and EL10).
+#   * The default detects the OS from the install media and falls back to
+#     `rhel7.0` when nothing can be detected (for example with `pxe`), which
+#     keeps virtio disk and network devices. It needs `virt-install` 3.0 or
+#     later. A bare `rhel7` is rejected by `virt-install` 4.0 and later (EL9
+#     and EL10).
 #
 # @param bridge
 #   A legacy option for connecting to a single bridge. '$bridges' is now the
@@ -105,6 +107,9 @@
 #   If the target ends in '.iso' the correct option will be used.
 #
 # @param ks_url
+#   Passed to the installer as `inst.ks=`. With an ISO `location_url`, the
+#   ISO is booted with `--location` so the kickstart can be passed.
+#
 # @param target_dir
 #   The directory in which to install the VM.
 #
@@ -147,7 +152,7 @@ define libvirt::vm (
   Optional[String]     $arch         = undef,
   Optional[String]     $machine      = undef,
   String               $ostype       = 'linux',
-  String               $osvariant    = 'detect=on,require=off',
+  String               $osvariant    = 'detect=on,name=rhel7.0',
   String               $bridge       = 'virbr0',
   Optional[Array]      $networks     = undef,
   Integer              $vcpus        = 1,
@@ -199,18 +204,13 @@ define libvirt::vm (
     require => File[$target_dir]
   }
 
-  # The script runs in the background, so keep its output where it can be read
-  file { "/var/log/vm-create-${name}.log":
-    ensure  => 'file',
-    owner   => 'root',
-    group   => 'root',
-    mode    => '0600',
-    replace => false,
-  }
-
+  # The script runs in the background, so its output goes to a root-only log
+  # that holds the latest attempt. The exec only runs while the domain does
+  # not exist and the VM directory is empty; after a failed attempt that left
+  # files behind, the log keeps that attempt's error.
   exec { "vm-create-${name}":
-    command => "/usr/local/sbin/vm-create-${name}.sh >> /var/log/vm-create-${name}.log 2>&1 &",
-    onlyif  => "/usr/bin/virsh domstate ${name}; /usr/bin/test \$? -ne 0",
-    require => [Class['Libvirt::Service'], File["/var/log/vm-create-${name}.log"]],
+    command => "/bin/sh -c 'umask 077; exec /usr/local/sbin/vm-create-${name}.sh > /var/log/vm-create-${name}.log 2>&1' &",
+    onlyif  => "/usr/bin/virsh domstate ${name}; /usr/bin/test \$? -ne 0 && /usr/bin/test -z \"\$(/usr/bin/ls '${target_dir}/${name}' 2>/dev/null)\"",
+    require => Class['Libvirt::Service'],
   }
 }

@@ -49,7 +49,7 @@ t_vinst_command += " --vcpus=#{@vcpus}"
 t_valid_vcpu_options = ['maxvcpus','sockets','cores','threads']
 
 # Validate that all of the vcpu options passed are valid.
-if !@vcpu_options.nil? and !(@vcpu_options.keys - t_valid_vcpu_options).nil? then
+if !@vcpu_options.nil? and !(@vcpu_options.keys - t_valid_vcpu_options).empty? then
   raise Puppet::ParseError.new(
     "Error: vcpu_options was passed an invalid option. Valid options include '#{t_valid_vcpu_options.join(', ')}'"
   )
@@ -76,7 +76,7 @@ if @graphics['type'] == 'vnc' or @graphics['type'] == 'spice' then
   @graphics['port'] and t_vinst_command += ",port=#{@graphics['port']}"
   @graphics['listen'] and t_vinst_command += ",listen=#{@graphics['listen']}"
   @graphics['password'] and t_vinst_command += ",password=#{@graphics['password']}"
-  @graphics['passwordvalidto'] and t_vinsta_command += ",passwordvalidto=#{@graphics['passwordvalidto']}"
+  @graphics['passwordvalidto'] and t_vinst_command += ",passwordValidTo=#{@graphics['passwordvalidto']}"
 end
 
 if !@arch.nil? then
@@ -138,17 +138,15 @@ else
 end
 
 t_disk_opts = ['bus','perms','cache','format','io','error_policy','serial']
-# Yes, I know this messes around with the permanent state of the object, but it
-# doesn't matter.
-if not @disk_bus.nil? and not @disk_opts['bus'] then
-  @disk_opts['bus'] = @disk_bus
+# Work on a copy: $disk_opts may be undef, and Puppet's Hash must not change
+t_disk_opts_values = (@disk_opts || {}).dup
+if not @disk_bus.nil? and not t_disk_opts_values['bus'] then
+  t_disk_opts_values['bus'] = @disk_bus
 end
 
-if not @disk_opts.nil? then
-  t_disk_opts.each do |t_disk_opt|
-    if @disk_opts[t_disk_opt] then
-      t_vinst_command += ",#{t_disk_opt}=#{@disk_opts[t_disk_opt]}"
-    end
+t_disk_opts.each do |t_disk_opt|
+  if t_disk_opts_values[t_disk_opt] then
+    t_vinst_command += ",#{t_disk_opt}=#{t_disk_opts_values[t_disk_opt]}"
   end
 end
 
@@ -194,7 +192,9 @@ else
         raise SyntaxError, 'Error: $location_url cannot be empty if you are not using pxe'
     end
 
-    if @location_url.split('.').last =~ /iso/i then
+    # virt-install only accepts kernel arguments with --location, so an ISO
+    # with a kickstart is booted with -l rather than -c
+    if @location_url.split('.').last =~ /iso/i and @ks_url.nil? then
       t_vinst_command += " -c #{@location_url}"
     else
       t_vinst_command += " -l #{@location_url}"
